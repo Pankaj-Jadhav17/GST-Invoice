@@ -1,35 +1,37 @@
 # GST Invoice Management System
 
-A full-stack **GST Invoice Management System** built for a single shop owner (located in **Maharashtra**) using **React.js + Vite + Tailwind CSS**, **Spring Boot (Java 17, MVC REST API)**, and **MySQL 8**.
+## Overview
 
-The system supports creating multi-item GST invoices, automatic item-wise GST calculation (`CGST/SGST` for Maharashtra vs `IGST` for other states), real-time dashboard summaries backed by MySQL, full/partial payment tracking inside database transactions, and printable tax invoice previews.
+The **GST Invoice Management System** is a full-stack web application for a single shop owner (default base state: **Maharashtra**). It is built with **Spring Boot** (Java 17 REST API), **React** (Vite + Tailwind CSS), and **MySQL 8**.
+
+With this app, you can manage clients, create multi-item GST invoices, automatically calculate **CGST/SGST** (same state) or **IGST** (different state), record full or partial payments, view live dashboard totals, and print invoices.
 
 ---
 
-## 1. Technology Stack
+## Features
+
+- **Dashboard Summary** — Shows total amount due, total collected, total billed, and counts for unpaid, partially paid, and paid invoices straight from MySQL.
+- **Invoice List, Search & Filters** — Filter invoices by status (`All`, `Unpaid`, `Partially Paid`, `Paid`), search by invoice number, customer name, or state, and delete invoices that have no recorded payments.
+- **Create Multi-Item Invoices** — Pick an existing client or enter a new customer directly. Invoice numbers are auto-generated per year (`INV-YYYY-XXXX`). Add or remove item rows with GST rate options (`0%`, `5%`, `18%`, `40%`) and see a live tax preview.
+- **Backend GST Calculation** — The Spring Boot backend always recalculates taxable amounts, CGST, SGST, IGST, and grand totals using Java `BigDecimal` with `RoundingMode.HALF_UP` (2 decimal places).
+- **Payment Tracking** — Record full or partial payments (`UPI`, `Bank Transfer`, `Cash`, `Card`, `Cheque`) inside a database transaction with pessimistic row locking (`findByIdForUpdate`). Zero, negative, more-than-two-decimal, overpayment, and already-paid requests are rejected.
+- **Print Invoice View** — Print a clean invoice layout from the invoice details page (`window.print()` hides the navigation and extra controls).
+- **Clients & Settings Pages** — View and add clients (with invoice counts), and view the shop profile and GST rules loaded from the backend.
+
+---
+
+## Tech Stack
 
 | Layer | Technologies |
 | --- | --- |
-| **Frontend** | React 18, Vite 5, JavaScript, Tailwind CSS 3, Axios, React Router DOM 6, Lucide React |
-| **Backend** | Java 17, Spring Boot 3.3.3, Spring Web, Spring Data JPA, Hibernate ORM, Jakarta Validation, Maven |
-| **Database** | MySQL 8 (`gst_invoice_db`), MySQL JDBC Driver (`mysql-connector-j`) |
-| **Testing** | JUnit 5, Mockito, Spring Boot Test (`MockMvc`), H2 (MySQL mode for automated tests) |
+| **Backend** | Java 17, Spring Boot 3.3.13, Spring Web, Spring Data JPA, Hibernate, Jakarta Validation, Maven |
+| **Frontend** | React 18, Vite 5, Tailwind CSS 3, Axios, React Router DOM 6, Lucide React |
+| **Database** | MySQL 8 (`gst_invoice_db`), `mysql-connector-j` 8.2.0 |
+| **Testing** | JUnit 5, Mockito, Spring Boot Test (`MockMvc`), H2 (MySQL compatibility mode) |
 
 ---
 
-## 2. Application Features
-
-- **Real-Time Invoice Dashboard** — Total amount due, total collected, total billed, unpaid/partial/paid counts computed directly from database records.
-- **Invoice Management & Filtering** — Filter invoices by `All`, `Unpaid`, `Partially Paid`, or `Paid`, search by invoice number/customer/state, and delete unpaid invoices with no recorded payments.
-- **Dynamic Multi-Item Invoice Creation** — Select existing clients or create new customers inline, auto-generated unique invoice numbers (`INV-YYYY-XXXX`), dynamic item rows with GST rate dropdown (`0%`, `5%`, `18%`, `40%`), and instant live GST previews.
-- **Authoritative Backend GST Calculation** — Backend independently recalculates and validates all taxable values, taxes, rounding (`BigDecimal` + `RoundingMode.HALF_UP`), and grand totals.
-- **Transactional Payment Tracking** — Record full or partial payments inside a `@Transactional` boundary with pessimistic row locking, automatic balance updates, payment history, and rejection of zero/negative/overpayments.
-- **Printable Tax Invoice Preview** — Clean A4 print-ready GST tax invoice layout (`window.print()` hides navigation and payment forms).
-- **Client Directory & Settings** — View/add clients with invoice counts and inspect backend-configured shop & GST rules.
-
----
-
-## 3. Project Folder Structure
+## Project Structure
 
 ```text
 GST-Invoice/
@@ -65,9 +67,18 @@ GST-Invoice/
 │       ├── main/resources/
 │       │   └── application.properties
 │       └── test/
+│           ├── java/com/invoice/
+│           │   ├── InvoiceFlowIntegrationTest.java
+│           │   └── service/
+│           │       ├── InvoiceServiceTest.java
+│           │       ├── PaymentServiceTest.java
+│           │       └── TaxCalculationServiceTest.java
+│           └── resources/
+│               └── application-test.properties
 ├── frontend/
 │   ├── index.html
 │   ├── package.json
+│   ├── postcss.config.js
 │   ├── tailwind.config.js
 │   ├── vite.config.js
 │   └── src/
@@ -91,85 +102,70 @@ GST-Invoice/
 │       │   ├── formatters.js
 │       │   └── gstCalculator.js
 │       ├── App.jsx
+│       ├── index.css
 │       └── main.jsx
 ├── database/
 │   └── schema.sql
-├── .env.example
 └── README.md
 ```
 
 ---
 
-## 4. Database Setup (MySQL 8)
+## Prerequisites
 
-1. Start MySQL 8.
-2. Create the database and tables using the provided schema script (or let Hibernate create tables automatically via `spring.jpa.hibernate.ddl-auto=update`):
+- **Java 17**
+- **Maven**
+- **Node.js** and **npm**
+- **MySQL 8**
+
+---
+
+## Setup Steps
+
+### 1. Set up the MySQL database
+
+Start your MySQL 8 server, then run the schema script to create the `gst_invoice_db` database and tables:
 
 ```bash
 mysql -u root -p < database/schema.sql
 ```
 
-### Tables & Relationships
+You can also let Hibernate create or update tables automatically because `backend/src/main/resources/application.properties` uses `spring.jpa.hibernate.ddl-auto=update`.
 
-- **`clients`** (`id`, `customer_name`, `customer_state`, `created_at`)
-- **`invoices`** (`id`, `invoice_number` UNIQUE, `client_id` FK → `clients.id`, `invoice_date`, `taxable_total`, `cgst_total`, `sgst_total`, `igst_total`, `grand_total`, `total_paid`, `balance`, `payment_status`, `created_at`)
-- **`invoice_items`** (`id`, `invoice_id` FK → `invoices.id`, `description`, `quantity`, `unit_price`, `gst_rate`, `taxable_value`, `cgst_amount`, `sgst_amount`, `igst_amount`, `total_amount`)
-- **`payments`** (`id`, `invoice_id` FK → `invoices.id`, `payment_amount`, `payment_date`, `payment_method`, `created_at`)
+Main tables in `gst_invoice_db`:
+- `clients` — customer name and state
+- `invoices` — invoice number (unique), client reference, date, tax totals, grand total, total paid, balance, and payment status (`UNPAID`, `PARTIALLY_PAID`, `PAID`)
+- `invoice_items` — line items linked to an invoice (`quantity`, `unit_price`, `gst_rate`, tax amounts, total)
+- `payments` — payment records linked to an invoice (`payment_amount`, `payment_date`, `payment_method`)
 
-Relationships:
-- One **client** → many **invoices**
-- One **invoice** → many **invoice_items**
-- One **invoice** → many **payments**
+Money columns use `DECIMAL(15, 2)` in MySQL.
 
-All monetary columns use `DECIMAL(15, 2)` in MySQL and `BigDecimal` in Java.
+### 2. Configure backend environment variables
 
----
-
-## 5. Configuration
-
-Copy `.env.example` values into your environment variables before running (never commit real passwords):
+`backend/src/main/resources/application.properties` reads these environment variables (defaults are shown on the right). Spring Boot does not load a `.env` file automatically, so export them in your terminal (or set them in your IDE) before starting the backend:
 
 ```bash
+export SERVER_PORT="8080"
 export DB_URL="jdbc:mysql://localhost:3306/gst_invoice_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata"
 export DB_USERNAME="root"
 export DB_PASSWORD="your_mysql_password"
 export CORS_ALLOWED_ORIGINS="http://localhost:5173"
 ```
 
-Default shop configuration in `backend/src/main/resources/application.properties`:
-- `app.shop.name=Pankaj Business Supplies`
-- `app.shop.state=Maharashtra`
-- `app.shop.address=Pune, Maharashtra, India`
-- `app.shop.gstin=27AABCA1234F1Z5`
-
----
-
-## 6. Running the Backend
-
-Prerequisites: **Java 17+** and **Maven 3.8+** (or your cached Maven binary).
+Optional shop profile variables (used on invoices and the Settings page):
 
 ```bash
-cd backend
-mvn spring-boot:run
+export SHOP_NAME="Your Business Name"
+export SHOP_STATE="Maharashtra"
+export SHOP_ADDRESS="Your City, State, India"
+export SHOP_GSTIN="your_gstin"
 ```
 
-Backend runs at: `http://localhost:8080`
+> Do not commit real passwords or secrets. `.env`, `frontend/.env`, and `backend/.env` are already listed in `.gitignore`.
 
----
+### 3. Configure the frontend (optional)
 
-## 7. Running the Frontend
-
-Prerequisites: **Node.js 18+** and **npm 9+**.
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Frontend runs at: `http://localhost:5173`
-
-To customize the backend API URL, create `frontend/.env` with:
+By default, the frontend calls `http://localhost:8080/api`. If your backend runs on a different URL, create `frontend/.env` with:
 
 ```env
 VITE_API_BASE_URL=http://localhost:8080/api
@@ -177,86 +173,122 @@ VITE_API_BASE_URL=http://localhost:8080/api
 
 ---
 
-## 8. Running Tests
+## Commands to Run
+
+### Run the backend
+
+From the project root:
+
+```bash
+cd backend
+mvn spring-boot:run
+```
+
+The backend API starts at `http://localhost:8080`.
+
+### Run the frontend
+
+In a new terminal, from the project root:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The frontend starts at `http://localhost:5173`.
+
+Other frontend commands:
+
+```bash
+npm run build    # Build production files into frontend/dist
+npm run preview  # Preview the production build locally
+```
+
+### Run backend tests
+
+Tests use an in-memory H2 database in MySQL mode, so MySQL does not need to be running:
 
 ```bash
 cd backend
 mvn test
 ```
 
-Automated test suites include:
-- `TaxCalculationServiceTest` — Mandatory Maharashtra & Karnataka GST examples, item-wise `HALF_UP` rounding, allowed GST rates (`0, 5, 18, 40`), validation rejections.
-- `InvoiceServiceTest` — Multi-item creation, unpaid default status, empty items/negative quantity validation, delete rules.
-- `PaymentServiceTest` — Mandatory payment sequence (`₹1,000.00` → reject `₹324.25` → `₹324.24`), zero/negative/overpayment/already-paid rejections.
-- `InvoiceFlowIntegrationTest` — End-to-end Spring Boot `MockMvc` REST API test covering GST calculation, payments, status updates, and dashboard summary.
+Test classes:
+- `TaxCalculationServiceTest` — Maharashtra & Karnataka GST examples, rounding, allowed GST rates (`0%`, `5%`, `18%`, `40%`), and validation errors
+- `InvoiceServiceTest` — multi-item invoice creation, validation rules, and delete rules
+- `PaymentServiceTest` — partial/full payment flow, overpayment rejection, zero/negative amounts, and already-paid invoice rejection
+- `InvoiceFlowIntegrationTest` — end-to-end `MockMvc` test across invoices, payments, and dashboard summary
 
 ---
 
-## 9. REST API Endpoints
+## Frontend Pages
+
+| Route | Page | Description |
+| --- | --- | --- |
+| `/` | Dashboard | Summary cards, status tabs, search, and invoice table |
+| `/invoices` | Invoice List | All invoices with status filters and search |
+| `/invoices/new` | Create Invoice | Create a multi-item invoice with live GST preview |
+| `/invoices/:id` | Invoice Details | Full invoice view, print button, payment form, and payment history |
+| `/clients` | Clients | List clients with invoice counts and add a new client |
+| `/settings` | Settings | Read-only view of shop profile and GST calculation rules |
+
+---
+
+## REST API Endpoints
 
 ### Invoices
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `POST` | `/api/invoices` | Create invoice (server calculates GST & totals) |
+| `POST` | `/api/invoices` | Create an invoice (backend calculates GST and totals) |
 | `GET` | `/api/invoices?status=` | List invoices (optional filter: `UNPAID`, `PARTIALLY_PAID`, `PAID`) |
-| `GET` | `/api/invoices/next-number?date=` | Preview next auto-generated invoice number |
-| `GET` | `/api/invoices/{id}` | Get invoice details with items and payments |
+| `GET` | `/api/invoices/next-number?date=` | Preview the next auto-generated invoice number |
+| `GET` | `/api/invoices/{id}` | Get one invoice with its items and payments |
 | `DELETE` | `/api/invoices/{id}` | Delete an invoice if it has no recorded payments |
 
 ### Payments
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `POST` | `/api/invoices/{id}/payments` | Record full or partial payment |
-| `GET` | `/api/invoices/{id}/payments` | Get payment history for an invoice |
+| `POST` | `/api/invoices/{id}/payments` | Record a full or partial payment |
+| `GET` | `/api/invoices/{id}/payments` | List all payments for an invoice |
 
 ### Dashboard & Settings
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/api/dashboard/summary` | Total outstanding, billed, collected, and status counts |
-| `GET` | `/api/settings/shop` | Shop profile configuration |
+| `GET` | `/api/dashboard/summary` | Get totals and invoice counts by payment status |
+| `GET` | `/api/settings/shop` | Get shop profile details from backend config |
 
 ### Clients
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `POST` | `/api/clients` | Create a client |
+| `POST` | `/api/clients` | Create a new client |
 | `GET` | `/api/clients` | List all clients with invoice counts |
-| `GET` | `/api/clients/{id}` | Get client details |
+| `GET` | `/api/clients/{id}` | Get one client by ID |
 
 ---
 
-## 10. Mandatory GST Calculation Example
+## GST & Payment Examples (Covered by Tests)
 
-Shop State: **Maharashtra**
+With shop state **Maharashtra**:
 
 | Item | Qty | Unit Price | GST Rate | Taxable Value |
 | --- | ---: | ---: | ---: | ---: |
 | Visiting cards | 3 | ₹249.50 | 18% | ₹748.50 |
 | Paper bags | 10 | ₹42.00 | 5% | ₹420.00 |
 
-### Maharashtra Customer (Intra-State — CGST + SGST)
-- Item 1: `748.50 × 9% = 67.365` → **₹67.37** CGST + **₹67.37** SGST
-- Item 2: `420.00 × 2.5% = 10.50` → **₹10.50** CGST + **₹10.50** SGST
-- Totals: Taxable **₹1,168.50** | CGST **₹77.87** | SGST **₹77.87** | IGST **₹0.00** | **Grand Total: ₹1,324.24**
+- **Maharashtra customer (CGST + SGST):** Taxable `₹1,168.50`, CGST `₹77.87`, SGST `₹77.87`, IGST `₹0.00`, Grand Total **`₹1,324.24`**
+- **Karnataka customer (IGST):** Taxable `₹1,168.50`, CGST `₹0.00`, SGST `₹0.00`, IGST `₹155.73`, Grand Total **`₹1,324.23`**
 
-### Karnataka Customer (Inter-State — IGST)
-- Item 1: `748.50 × 18% = 134.73` → **₹134.73** IGST
-- Item 2: `420.00 × 5% = 21.00` → **₹21.00** IGST
-- Totals: Taxable **₹1,168.50** | CGST **₹0.00** | SGST **₹0.00** | IGST **₹155.73** | **Grand Total: ₹1,324.23**
+Payment sequence on the Maharashtra invoice (`₹1,324.24`):
+1. Pay `₹1,000.00` → Paid: `₹1,000.00`, Balance: `₹324.24`, Status: `PARTIALLY_PAID`
+2. Try paying `₹324.25` → Rejected (HTTP 400, exceeds remaining balance)
+3. Pay `₹324.24` → Paid: `₹1,324.24`, Balance: `₹0.00`, Status: `PAID`
 
 ---
 
-## 11. Mandatory Payment Testing Example
+## Notes
 
-Starting from the Maharashtra invoice (**₹1,324.24**):
-
-1. Pay **₹1,000.00** → Total Paid: **₹1,000.00**, Balance: **₹324.24**, Status: **`PARTIALLY_PAID`**
-2. Attempt **₹324.25** → **Rejected (HTTP 400)** — exceeds outstanding balance
-3. Pay **₹324.24** → Total Paid: **₹1,324.24**, Balance: **₹0.00**, Status: **`PAID`**
-
----
-
-## 12. Known Limitations / Notes
-
-- **Reference PDF & Images:** The assignment PDF and three reference images were not present in the workspace directory when this project was generated, so implementation followed the full detailed specification provided in the prompt. If you share the PDF or images, any exact visual or rule differences can be fine-tuned quickly.
-- **No Authentication:** By design, the system targets a single shop owner without login or multi-role authorization.
-- **Static Shop Settings UI:** Shop profile settings are loaded from backend configuration (`application.properties` / environment variables) and displayed read-only on the Settings page.
+- **No Login / Authentication:** This app is built for a single shop owner and has no user accounts or login flow.
+- **Read-Only Settings Page:** Shop details are displayed from backend configuration (`application.properties` or environment variables) and cannot be edited from the UI.
+- **Frontend Preview Base State:** `frontend/src/utils/constants.js` currently sets `SHOP_STATE = 'Maharashtra'` for live invoice previews. If you change `SHOP_STATE` on the backend, update this constant too so previews match. The backend always remains the source of truth when saving.
+- **Multiple CORS Origins:** `CORS_ALLOWED_ORIGINS` accepts a comma-separated list of origins (default: `http://localhost:5173`).
