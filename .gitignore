@@ -1,0 +1,16 @@
+# Dependencies & Build
+node_modules/
+frontend/dist/
+backend/target/
+
+# Environment files
+.env
+frontend/.env
+backend/.env
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.log
