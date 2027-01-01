@@ -142,7 +142,7 @@ Money columns use `DECIMAL(15, 2)` in MySQL.
 
 ### 2. Configure backend environment variables
 
-`backend/src/main/resources/application.properties` reads these environment variables (defaults are shown on the right). Spring Boot does not load a `.env` file automatically, so export them in your terminal (or set them in your IDE) before starting the backend:
+`backend/src/main/resources/application.properties` requires the database environment variables below. Spring Boot does not load a `.env` file automatically, so export them in your terminal (or set them in your IDE) before starting the backend:
 
 ```bash
 export SERVER_PORT="8080"
@@ -162,6 +162,17 @@ export SHOP_GSTIN="your_gstin"
 ```
 
 > Do not commit real passwords or secrets. `.env`, `frontend/.env`, and `backend/.env` are already listed in `.gitignore`.
+
+### Deploy the backend on Render
+
+The backend requires a reachable **MySQL 8** database. Render's web service does not provide a local MySQL server, and a `localhost` database URL refers to the web-service container itself. Provision MySQL with a provider reachable from Render, then add these variables under the Render web service's **Environment** settings:
+
+- `DB_URL` — full JDBC URL, for example `jdbc:mysql://<host>:<port>/<database>?useSSL=true&serverTimezone=UTC` (use the host, port, and TLS options supplied by your MySQL provider; do not use `localhost`).
+- `DB_USERNAME` — database user.
+- `DB_PASSWORD` — database password.
+- `CORS_ALLOWED_ORIGINS` — deployed frontend origin.
+
+Ensure the database is running, its network/firewall allows connections from Render, and the database already exists. The app intentionally fails during configuration if the required database variables are missing instead of attempting an unreachable local database. Render's managed PostgreSQL is not a drop-in replacement for this MySQL configuration.
 
 ### 3. Configure the frontend (optional)
 
